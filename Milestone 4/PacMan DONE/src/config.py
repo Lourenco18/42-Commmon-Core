@@ -2,6 +2,8 @@ import json
 import logging
 from typing import Any
 
+# Este módulo é a fronteira entre o JSON editável pelo utilizador e o resto
+# do jogo: todos os valores são verificados antes de serem usados.
 logger = logging.getLogger(__name__)
 
 DEFAULTS: dict[str, Any] = {
@@ -39,6 +41,8 @@ def _get_int(data: dict[str, Any], key: str) -> int:
 
     É chamada durante a leitura da configuração, antes de criar a partida.
     """
+    # Começamos pelo valor padrão para podermos recuperar de uma opção ausente
+    # ou inválida sem deixar a partida com um estado inconsistente.
     default = DEFAULTS[key]
     if key not in data:
         logger.warning(
@@ -53,6 +57,8 @@ def _get_int(data: dict[str, Any], key: str) -> int:
     except (TypeError, ValueError):
         logger.warning("Config: '%s' invalid, using default %s", key, default)
         return int(default)
+    # Limitar o intervalo impede configurações absurdamente pequenas ou grandes
+    # de quebrarem o ritmo, o tempo ou a pontuação da partida.
     lo, hi = INT_CLAMPS[key]
     if val < lo or val > hi:
         clamped = max(lo, min(hi, val))
@@ -73,11 +79,14 @@ def _parse_levels(raw_levels: Any) -> list[dict[str, int]]:
     É usada ao carregar a configuração para que cada etapa da partida tenha
     um labirinto utilizável.
     """
+    # Cada nível precisa de dimensões válidas para o gerador de labirintos.
     if not isinstance(raw_levels, list) or len(raw_levels) == 0:
         logger.warning("Config: 'level' missing/empty, using 10 defaults")
         return [{"width": 17, "height": 17}] * 10
     parsed: list[dict[str, int]] = []
     for i, lvl in enumerate(raw_levels):
+        # Um nível inválido não invalida os restantes: apenas recebe o mapa
+        # seguro de 17x17.
         if not isinstance(lvl, dict):
             logger.warning(
                 "Config: level %d invalid, using default 17x17", i + 1
@@ -96,6 +105,8 @@ def _parse_levels(raw_levels: Any) -> list[dict[str, int]]:
                 raise TypeError("Boolean dimension not allowed")
             orig_w = int(raw_w)
             orig_h = int(raw_h)
+            # O gerador trabalha com dimensões ímpares e com estes limites
+            # para manter corredores e paredes dentro do tamanho esperado.
             w = max(11, min(61, orig_w))
             h = max(11, min(31, orig_h))
             if w % 2 == 0:
@@ -117,6 +128,7 @@ def _parse_levels(raw_levels: Any) -> list[dict[str, int]]:
             )
             w, h = 17, 17
         parsed.append({"width": w, "height": h})
+    # O jogo espera ter pelo menos dez progressões configuradas.
     if len(parsed) < 10:
         logger.warning(
             "Config: fewer than 10 levels (%d), padding to 10", len(parsed)
@@ -189,6 +201,8 @@ def load_config(path: str) -> Config:
 
     É chamada pelo ponto de entrada antes de construir a instância do jogo.
     """
+    # Primeiro lemos o texto como texto, porque o projeto aceita comentários
+    # iniciados por '#' ou '//', algo que JSON puro normalmente não permite.
     try:
         with open(path, "r", encoding="utf-8") as f:
             raw_text = f.read()
@@ -220,6 +234,8 @@ def load_config(path: str) -> Config:
                 DEFAULTS["highscore_filename"],
             )
             hf = DEFAULTS["highscore_filename"]
+    # A construção final concentra toda a validação num único objeto Config,
+    # que será partilhado pelo Game e pelos níveis.
     return Config(
         highscore_filename=str(hf),
         lives=_get_int(data, "lives"),

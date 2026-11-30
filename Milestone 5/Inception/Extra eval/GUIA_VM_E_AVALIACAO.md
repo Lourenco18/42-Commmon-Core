@@ -6,7 +6,7 @@ Este guia está dividido em 3 partes:
 2. **Parte B** — Preparar o projeto dentro da VM para seguir a avaliação na perfeição
 3. **Parte C** — Passo a passo de teste, replicando exatamente o que o teu avaliador vai fazer (com base no PDF `Intra_Projects_Inception_Edit.pdf`)
 
-Sempre que vires `<login>`, substitui pelo teu login 42 real (ex: `dasantos`).
+Sempre que vires `dasantos`, substitui pelo teu login 42 real (ex: `dasantos`).
 
 ---
 
@@ -33,7 +33,7 @@ O 42 recomenda que o projeto corra **dentro de uma VM** (não diretamente no hos
    - Clica em **"Create"**.
 
 4. **Instalar o Debian dentro da VM**
-   - Segue o instalador gráfico normal do Debian: idioma, teclado, criação de utilizador (`<login>` ou outro nome à tua escolha), password, partição de disco automática ("guided - use entire disk").
+   - Segue o instalador gráfico normal do Debian: idioma, teclado, criação de utilizador (`dasantos` ou outro nome à tua escolha), password, partição de disco automática ("guided - use entire disk").
    - No ecrã de seleção de software, garante que fica marcado **"SSH server"** e **"standard system utilities"** (não precisas de ambiente gráfico dentro da VM — server puro é suficiente e mais leve).
    - Termina a instalação e reinicia.
 
@@ -111,14 +111,14 @@ Se ainda estás a preparar o projeto localmente (como o zip que te dei), copia o
 
 ### 2. Ajustar o login em todo o lado
 
-Substitui `yourlogin` pelo teu login 42 real em **dois ficheiros**:
+Substitui `dasantos` pelo teu login 42 real em **dois ficheiros**:
 
 ```bash
 # No Makefile
-sed -i 's/yourlogin/<login>/' Makefile
+sed -i 's/dasantos/dasantos/' Makefile
 
 # No srcs/.env
-sed -i 's/yourlogin/<login>/g' srcs/.env
+sed -i 's/dasantos/dasantos/g' srcs/.env
 ```
 
 Confirma:
@@ -154,14 +154,14 @@ git check-ignore -v secrets/db_password.txt srcs/.env
 Dentro da VM:
 
 ```bash
-echo "127.0.0.1  <login>.42.fr" | sudo tee -a /etc/hosts
+echo "127.0.0.1  dasantos.42.fr" | sudo tee -a /etc/hosts
 ```
 
 Se vais também aceder ao site a partir do **host** (fora da VM), no host faz o mesmo apontando para o IP da VM (não para `127.0.0.1`):
 
 ```bash
 # no HOST, não na VM — substitui pelo IP real da VM (ip a | grep inet, dentro da VM)
-echo "<IP_DA_VM>  <login>.42.fr" | sudo tee -a /etc/hosts
+echo "<IP_DA_VM>  dasantos.42.fr" | sudo tee -a /etc/hosts
 ```
 
 ### 5. Rever o nome do username admin do WordPress
@@ -219,7 +219,7 @@ docker rm $(docker ps -qa) 2>/dev/null
 docker rmi -f $(docker images -qa) 2>/dev/null
 docker volume rm $(docker volume ls -q) 2>/dev/null
 docker network rm $(docker network ls -q) 2>/dev/null
-sudo rm -rf /home/<login>/data/*
+sudo rm -rf /home/dasantos/data/*
 ```
 
 ### Passo 2 — Verificações estáticas nos ficheiros (antes de correr nada)
@@ -276,15 +276,15 @@ Prepara também uma explicação simples (vais ter de a dar oralmente):
 
 ```bash
 # Isto DEVE falhar / não ligar (porta 80 não está publicada)
-curl -v http://<login>.42.fr 2>&1 | head -20
+curl -v http://dasantos.42.fr 2>&1 | head -20
 
 # Isto DEVE funcionar (aceita o certificado self-signed com -k)
-curl -vk https://<login>.42.fr 2>&1 | head -40
+curl -vk https://dasantos.42.fr 2>&1 | head -40
 ```
 
 No output do segundo comando, confirma que aparece `SSL connection using TLSv1.2` ou `TLSv1.3` — nunca deve permitir TLSv1.0/1.1.
 
-Abre também no browser: `https://<login>.42.fr` — deve dar aviso de certificado não confiável (normal, é self-signed), aceita e avança. **Não deve aparecer o assistente de instalação do WordPress** — se aparecer, algo falhou na instalação automática (ver `docker compose logs wordpress`).
+Abre também no browser: `https://dasantos.42.fr` — deve dar aviso de certificado não confiável (normal, é self-signed), aceita e avança. **Não deve aparecer o assistente de instalação do WordPress** — se aparecer, algo falhou na instalação automática (ver `docker compose logs wordpress`).
 
 ### Passo 6 — Dockerfiles: verificação individual
 
@@ -306,7 +306,7 @@ docker volume inspect srcs_db_data | grep Mountpoint
 docker volume inspect srcs_wp_data | grep Mountpoint
 ```
 
-Ambos devem mostrar um caminho a começar por `/home/<login>/data/`. Se mostrarem outra coisa (ex: `/var/lib/docker/volumes/...`), o `driver_opts` do `docker-compose.yml` não está a funcionar — revê o `LOGIN` no `srcs/.env`.
+Ambos devem mostrar um caminho a começar por `/home/dasantos/data/`. Se mostrarem outra coisa (ex: `/var/lib/docker/volumes/...`), o `driver_opts` do `docker-compose.yml` não está a funcionar — revê o `LOGIN` no `srcs/.env`.
 
 ### Passo 8 — WordPress: comentário como user + login como admin + editar página
 
@@ -317,10 +317,10 @@ docker compose -f srcs/docker-compose.yml exec wordpress wp user list --path=/va
 Confirma que aparecem **pelo menos 2 utilizadores**, um deles administrador (username sem "admin"/"administrator").
 
 No browser:
-1. Vai a `https://<login>.42.fr` → adiciona um comentário num artigo com o utilizador secundário (podes ter de ativar comentários / usar o utilizador secundário para publicar um artigo de teste primeiro, se preferires).
-2. Vai a `https://<login>.42.fr/wp-admin` → entra com o **admin** (username em `srcs/.env` → `WP_ADMIN_USER`, password em `secrets/credentials.txt`).
+1. Vai a `https://dasantos.42.fr` → adiciona um comentário num artigo com o utilizador secundário (podes ter de ativar comentários / usar o utilizador secundário para publicar um artigo de teste primeiro, se preferires).
+2. Vai a `https://dasantos.42.fr/wp-admin` → entra com o **admin** (username em `srcs/.env` → `WP_ADMIN_USER`, password em `secrets/credentials.txt`).
 3. Edita uma página existente (ex: muda o texto da página "Sample Page" ou da homepage).
-4. Volta a `https://<login>.42.fr` (fora do admin) e confirma que a alteração aparece.
+4. Volta a `https://dasantos.42.fr` (fora do admin) e confirma que a alteração aparece.
 
 ### Passo 9 — MariaDB: login e confirmar que não está vazia
 
@@ -346,7 +346,7 @@ make
 ```
 
 Espera todos os containers ficarem `Up` de novo, depois confirma:
-- `https://<login>.42.fr` continua a funcionar.
+- `https://dasantos.42.fr` continua a funcionar.
 - A página que editaste no Passo 8 continua editada.
 - O comentário que adicionaste continua lá.
 - `docker compose exec mariadb mysql ...` continua a mostrar os mesmos dados.
@@ -361,8 +361,8 @@ O avaliador vai pedir para mudares a porta de **um** serviço, à escolha dele. 
 # Exemplo: mudar a porta do nginx de 443 para 8443
 sed -i 's/^NGINX_PORT=.*/NGINX_PORT=8443/' srcs/.env
 make re
-curl -vk https://<login>.42.fr:8443 2>&1 | head -20   # deve funcionar
-curl -vk https://<login>.42.fr 2>&1 | head -5          # já não deve responder na 443
+curl -vk https://dasantos.42.fr:8443 2>&1 | head -20   # deve funcionar
+curl -vk https://dasantos.42.fr 2>&1 | head -5          # já não deve responder na 443
 
 # repõe para 443 antes de continuares a testar outras coisas
 sed -i 's/^NGINX_PORT=.*/NGINX_PORT=443/' srcs/.env
@@ -374,7 +374,7 @@ make re
 sed -i 's/^WP_FPM_PORT=.*/WP_FPM_PORT=9001/' srcs/.env
 make re
 docker compose -f srcs/docker-compose.yml ps    # confirma "Up" em wordpress e nginx
-curl -vk https://<login>.42.fr 2>&1 | head -10  # o site deve continuar a funcionar
+curl -vk https://dasantos.42.fr 2>&1 | head -10  # o site deve continuar a funcionar
 ```
 
 ```bash
@@ -401,7 +401,7 @@ Tem estas 4 respostas prontas, curtas e claras:
 ### Checklist final antes de entregar
 
 - [ ] `git clone` numa pasta vazia mostra `Makefile`, `srcs/`, `README.md`, `USER_DOC.md`, `DEV_DOC.md` na raiz
-- [ ] Primeira linha do `README.md` é itálico: `*This project has been created as part of the 42 curriculum by <login>.*`
+- [ ] Primeira linha do `README.md` é itálico: `*This project has been created as part of the 42 curriculum by dasantos.*`
 - [ ] `README.md` tem secções Description / Instructions / Resources (com explicação do uso de IA)
 - [ ] `USER_DOC.md` e `DEV_DOC.md` existem e não estão vazios
 - [ ] Nenhuma password/API key no git fora de `secrets/` (confirmado com `git log -p | grep -i pass` no histórico todo, não só no estado atual)
@@ -409,10 +409,10 @@ Tem estas 4 respostas prontas, curtas e claras:
 - [ ] Nenhum `--link`, `tail -f`, `sleep infinity`, `while true`, `bash`/`sh` sozinho em nenhum ENTRYPOINT/script
 - [ ] As 3 Dockerfiles começam por `FROM debian:<versão-penúltima-estável>` (ou alpine equivalente), nunca `latest`
 - [ ] Nomes das imagens = nomes dos serviços (`mariadb`, `wordpress`, `nginx`)
-- [ ] `http://<login>.42.fr` não responde; `https://<login>.42.fr` responde com TLSv1.2/1.3
+- [ ] `http://dasantos.42.fr` não responde; `https://dasantos.42.fr` responde com TLSv1.2/1.3
 - [ ] WordPress já instalado (sem assistente de instalação visível)
 - [ ] Admin username sem "admin"/"administrator" em nenhuma forma
-- [ ] `docker volume inspect` mostra `/home/<login>/data/...` nos dois volumes
+- [ ] `docker volume inspect` mostra `/home/dasantos/data/...` nos dois volumes
 - [ ] Comentário como user + edição de página como admin, ambos refletidos no site
 - [ ] Dados sobrevivem a `sudo reboot` + `make`
 - [ ] Testaste mudar a porta de cada um dos 3 serviços via `.env` + `make re`, e voltou tudo ao normal (443/9000/3306) antes da entrega

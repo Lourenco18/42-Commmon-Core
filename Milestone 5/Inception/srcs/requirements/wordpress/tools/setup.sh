@@ -1,20 +1,12 @@
 #!/bin/bash
-# ============================================================================
-# WordPress / php-fpm entrypoint.
-#   1. Wait for MariaDB to accept connections.
-#   2. On first boot (no wp-config.php in the volume yet): write the config,
-#      run the WordPress install, create the admin account (name enforced to
-#      never contain admin/administrator) and a second, regular user.
-#   3. exec php-fpm in the foreground (-F), so it becomes PID 1.
-# ============================================================================
+# Wait for MariaDB, install/configure WordPress on first boot with wp-cli,
+# then `exec php-fpm -F` so php-fpm is PID 1.
 set -e
 
 DB_PASSWORD=$(cat "${MYSQL_PASSWORD_FILE}")
 WP_ADMIN_PASSWORD=$(cat "${WP_ADMIN_PASSWORD_FILE}")
 WP_USER_PASSWORD=$(cat "${WP_USER_PASSWORD_FILE}")
 
-# php-fpm pool: apply the configurable listen port (defense may ask to
-# change it live) before starting.
 sed -i "s/^listen = .*/listen = ${WP_FPM_PORT}/" /etc/php/8.2/fpm/pool.d/www.conf
 
 echo "[wordpress] Waiting for MariaDB at ${MYSQL_HOST}:${MYSQL_PORT}..."
@@ -57,15 +49,12 @@ else
     echo "[wordpress] Existing installation found, skipping install."
 fi
 
-# Always re-apply DB host/port and site URL, in case a defense-time
-# configuration change (e.g. DB_PORT or NGINX_PORT) happened after the
-# initial install above.
+# Re-apply DB host and site URL on every boot (port changes after install)
 if [ "${NGINX_PORT}" = "443" ]; then
     SITE_URL="https://${DOMAIN_NAME}"
 else
     SITE_URL="https://${DOMAIN_NAME}:${NGINX_PORT}"
 fi
-
 wp config set DB_HOST "${MYSQL_HOST}:${MYSQL_PORT}" --path="/var/www/html" --allow-root
 wp option update siteurl "${SITE_URL}" --path="/var/www/html" --allow-root
 wp option update home "${SITE_URL}" --path="/var/www/html" --allow-root

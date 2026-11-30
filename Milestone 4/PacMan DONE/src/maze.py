@@ -2,6 +2,8 @@ import logging
 import random
 from typing import Optional
 
+# A biblioteca externa cria a estrutura do labirinto; esta camada adapta-a
+# para as operações simples que as entidades do jogo precisam.
 try:
     from mazegenerator import MazeGenerator
 except ImportError as exc:
@@ -44,8 +46,11 @@ class Maze:
 
         É consultada durante o movimento de Pac-Man e dos fantasmas.
         """
+        # Fora da grelha é tratado como parede para impedir movimentos inválidos.
         if row < 0 or row >= self.height or col < 0 or col >= self.width:
             return True
+        # Cada célula guarda quatro bits; o AND verifica apenas a direção
+        # solicitada (por exemplo, NORTH ou EAST).
         return bool(self.grid[row][col] & direction)
 
     def passable(self, row: int, col: int) -> bool:
@@ -74,10 +79,13 @@ class Maze:
 
         É usada para posicionar itens, procurar rotas e orientar fantasmas.
         """
+        # Convertemos os bits de direção em deslocamentos de linha/coluna.
         result: list[tuple[int, int]] = []
         directions = [(NORTH, -1, 0), (EAST, 0, 1),
                       (SOUTH, 1, 0), (WEST, 0, -1)]
         for direction, dr, dc in directions:
+            # Só devolvemos uma célula se ela existir e não houver parede
+            # entre a origem e essa célula.
             nr, nc = row + dr, col + dc
             if self.passable(nr, nc) and not self.is_wall(row, col, direction):
                 result.append((nr, nc))
@@ -98,10 +106,14 @@ def generate_maze(width: int, height: int, seed: Optional[int] = None) -> Maze:
     É chamada no início de cada nível; ajusta dimensões para ímpares e gera
     uma semente aleatória quando nenhuma foi configurada.
     """
+    # Labirintos deste gerador precisam de dimensões ímpares para manter uma
+    # parede exterior e alternância correta entre paredes e corredores.
     if width % 2 == 0:
         width += 1
     if height % 2 == 0:
         height += 1
+    # Uma seed explícita torna o mapa reproduzível; sem seed, cada partida
+    # recebe uma seed criptograficamente aleatória do sistema.
     actual_seed: int = (
         seed
         if seed is not None
@@ -119,6 +131,8 @@ def generate_maze(width: int, height: int, seed: Optional[int] = None) -> Maze:
     except Exception as exc:
         logger.error("Maze generator failed: %s", exc)
         raise RuntimeError(f"Maze generation failed: {exc}") from exc
+    # Copiamos a matriz da biblioteca para uma lista normal e protegemos cada
+    # acesso, pois uma matriz incompleta não deve provocar um crash no jogo.
     grid: list[list[int]] = []
     for r in range(height):
         row_data: list[int] = []

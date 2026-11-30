@@ -75,20 +75,11 @@ services:
     depends_on:
       - wordpress
 
-# ----------------------------------------------------------------------------
-# Networking: a single user-defined bridge network shared by the three
-# services. `network: host` / `--link` / `links:` are never used.
-# ----------------------------------------------------------------------------
 networks:
   inception:
     driver: bridge
 
-# ----------------------------------------------------------------------------
-# Volumes: two Docker *named* volumes (never bind mounts). driver_opts makes
-# the named volume's actual storage location land in /home/<login>/data on
-# the host, as required by the subject, while still being managed by Docker
-# (visible via `docker volume ls`, `docker volume inspect`, etc.).
-# ----------------------------------------------------------------------------
+# Docker *named* volumes whose storage lands in /home/<login>/data
 volumes:
   db_data:
     driver: local
@@ -103,12 +94,6 @@ volumes:
       o: bind
       device: /home/${LOGIN}/data/wordpress
 
-# ----------------------------------------------------------------------------
-# Secrets: file-based Docker secrets, mounted read-only at /run/secrets/*
-# inside each container. No password ever appears in a Dockerfile, image
-# layer, or environment variable value — only the *path* to the secret file
-# is passed via *_FILE environment variables, read at container start.
-# ----------------------------------------------------------------------------
 secrets:
   db_password:
     file: ../secrets/db_password.txt

@@ -8,6 +8,8 @@ from src.entities import GhostState
 from src.highscore import HighscoreEntry
 from src.level import Level
 
+# Renderer transforma o estado do jogo em imagens e texto; não altera regras,
+# posições, colisões ou pontuação.
 logger = logging.getLogger(__name__)
 
 BLACK = (0, 0, 0)
@@ -98,6 +100,8 @@ class Renderer:
 
         É chamada pelo estado PLAYING e também para compor a tela de pausa.
         """
+        # As camadas são desenhadas por ordem: fundo, mapa, itens, personagens
+        # e HUD, para que os elementos superiores fiquem visíveis.
         self.screen.fill(BLACK)
         maze_px_w = level.maze.width * self.cell_size
         self._offset_x = max(0, (self.screen.get_width() - maze_px_w) // 2)
@@ -355,6 +359,8 @@ class Renderer:
         wall_thickness = 3
         wall_color = self._get_wall_color(level)
 
+        # A geometria visual usa os mesmos bits de parede da colisão, mantendo
+        # sincronizados o que o jogador vê e o que é realmente sólido.
         for r in range(maze.height):
             for c in range(maze.width):
                 rect = self._cell_rect(r, c)
@@ -450,6 +456,7 @@ class Renderer:
         É chamada em cada quadro depois de desenhar fantasmas e itens.
         """
         p = level.player
+        # A posição fracionária evita o salto visual entre duas células.
         v_row, v_col = p.visual_pos()
         rect = self._cell_rect(v_row, v_col)
         dir_name = DIR_NAMES.get(p.direction, "left")
@@ -586,7 +593,9 @@ class Renderer:
 
         É chamada em cada quadro do nível antes de desenhar Pac-Man.
         """
+        # Alternamos os dois frames do sprite sem alterar a posição lógica.
         anim_frame = (tick // 10) % 2
+        # Cor, direção e estado determinam o sprite de cada fantasma.
         for ghost in level.ghosts:
             v_row, v_col = ghost.visual_pos()
             rect = self._cell_rect(v_row, v_col)
@@ -758,6 +767,7 @@ class Renderer:
 
         É chamada ao final do desenho de cada quadro do jogo.
         """
+        # O HUD é reconstruído a cada frame para mostrar o estado mais recente.
         p = level.player
         w = self.screen.get_width()
         wall_color = self._get_wall_color(level)

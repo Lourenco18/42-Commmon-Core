@@ -7,6 +7,8 @@ from typing import Optional
 
 from src.maze import Maze, NORTH, EAST, SOUTH, WEST
 
+# As entidades guardam posições em células; o renderer interpola a posição
+# anterior e a atual para desenhar transições suaves.
 logger = logging.getLogger(__name__)
 
 DIR_UP: tuple[int, int] = (-1, 0)
@@ -62,6 +64,7 @@ class Entity:
 
         É consultada antes de Pac-Man ou fantasma avançar uma célula.
         """
+        # A direção é convertida no bit que representa a parede correspondente.
         bit = DIR_TO_BIT.get(direction, 0)
         if bit == 0 or maze.is_wall(self.row, self.col, bit):
             return False
@@ -94,6 +97,7 @@ class Entity:
 
         O renderizador usa esse valor para animar movimentos sem saltos.
         """
+        # t é a percentagem do passo concluída e fica limitada a 100%.
         t = min(1.0, self.move_timer / max(1, self.move_interval))
         v_row = self.prev_row + (self.row - self.prev_row) * t
         v_col = self.prev_col + (self.col - self.prev_col) * t
@@ -162,6 +166,7 @@ class Player(Entity):
         É chamada pelo tratamento dos controles; o movimento ocorre em
         ``update`` assim que o passo atual termina e o corredor permite.
         """
+        # A direção fica pendente até poder ser aplicada sem atravessar paredes.
         self.next_direction = direction
 
     def update(self, maze: Maze) -> None:
@@ -176,6 +181,7 @@ class Player(Entity):
         if self.respawn_immunity_timer > 0:
             self.respawn_immunity_timer -= 1
 
+        # Trocar o intervalo muda a velocidade sem perder o progresso visual.
         new_interval = (
             self.FAST_INTERVAL if self.speed_boost else self.BASE_INTERVAL
         )
@@ -184,11 +190,14 @@ class Player(Entity):
             self.move_interval = new_interval
             self.move_timer = round(ratio * self.move_interval)
 
+        # Cada chamada representa um frame; o passo só ocorre quando o timer
+        # atinge o número de frames definido pelo intervalo.
         self.move_timer += 1
         if self.move_timer < self.move_interval:
             return
 
         self.prev_row, self.prev_col = self.row, self.col
+        # Tentamos primeiro a direção pedida e depois continuamos na anterior.
         for direction in (self.next_direction, self.direction):
             if self.can_move(maze, direction):
                 self.row += direction[0]
@@ -277,6 +286,7 @@ class Ghost(Entity):
 
         É usado ao entrar ou sair do estado vulnerável e durante o retorno.
         """
+        # Conservar a proporção do timer evita um salto ao trocar de estado.
         if new_interval != self.move_interval:
             ratio = self.move_timer / max(1, self.move_interval)
             self.move_interval = new_interval
@@ -288,6 +298,7 @@ class Ghost(Entity):
         É chamado quando Pac-Man coleta uma Super Pacgum, exceto para
         fantasmas que já estão retornando ao ponto de origem.
         """
+        # Olhos em retorno não podem voltar a ficar vulneráveis.
         if self.state != GhostState.RESPAWNING:
             self.state = GhostState.EDIBLE
             self.edible_timer = self.edible_duration
@@ -467,11 +478,13 @@ class Ghost(Entity):
         É chamada a cada atualização do nível; trata congelamento,
         vulnerabilidade e retorno antes da perseguição normal.
         """
+        # Congelar interrompe a IA, mas mantém posição, timer e estado.
         if self.frozen:
             return
         if self.state == GhostState.RESPAWNING:
             if self.eyes_phase == "wander":
                 self.eyes_wander_timer += 1
+            # Menos frames entre passos significa maior velocidade do fantasma.
             self.move_timer += 1
             if self.move_timer < self.move_interval:
                 return

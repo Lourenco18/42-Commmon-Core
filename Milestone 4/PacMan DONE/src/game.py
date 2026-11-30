@@ -6,6 +6,8 @@ from typing import Optional
 
 import pygame
 
+# Game coordena o ciclo principal; as regras ficam em Level e o desenho em
+# Renderer, mantendo esta classe focada em estados e eventos.
 from src.config import Config
 from src.entities import DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT
 from src.highscore import HighscoreSystem
@@ -46,6 +48,8 @@ class Game:
         É chamado pelo ponto de entrada após carregar a configuração; a tela
         inicial que o jogador verá é o menu principal.
         """
+        # A configuração validada é guardada para ser reutilizada em todos os
+        # níveis, sem reler o ficheiro durante a partida.
         self.config: Config = config
         self.highscores: HighscoreSystem = HighscoreSystem(
             config.highscore_filename)
@@ -97,6 +101,7 @@ class Game:
         o processo.
         """
         logger.info("Game started")
+        # Cada iteração segue sempre a ordem entrada -> lógica -> desenho.
         while True:
             dt = self.clock.tick(FPS) / 1000.0
             self._handle_events()
@@ -110,6 +115,8 @@ class Game:
 
         É chamada em cada iteração do loop, antes da atualização do jogo.
         """
+        # pygame mantém uma fila de eventos; consumi-la em cada frame evita
+        # teclas atrasadas e permite fechar a janela imediatamente.
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self._quit()
@@ -127,6 +134,8 @@ class Game:
         É chamada para cada tecla pressionada e direciona o comando ao menu,
         jogo, pausa ou entrada de nome.
         """
+        # O mesmo teclado tem significados diferentes em cada tela, por isso o
+        # estado decide qual tratador recebe a tecla.
         if self.state == GameState.MAIN_MENU:
             self._key_menu(key)
         elif self.state == GameState.PLAYING:
@@ -179,6 +188,8 @@ class Game:
         """
         if self.level is None:
             return
+        # A direção não move diretamente o jogador: fica enfileirada em Player
+        # e será aplicada no próximo passo permitido pelo labirinto.
         if key in (pygame.K_UP, pygame.K_w):
             self.level.player.set_direction(DIR_UP)
         elif key in (pygame.K_DOWN, pygame.K_s):
@@ -262,8 +273,12 @@ class Game:
         É chamada a cada iteração do loop; encaminha vitórias e derrotas do
         nível para suas transições de estado.
         """
+        # Só o estado PLAYING altera a simulação; menus apenas desenham e
+        # aguardam eventos.
         if self.state == GameState.PLAYING and self.level is not None:
             self.level.update(dt)
+            # Level sinaliza vitória/derrota; Game trata a transição de tela e
+            # preserva vidas/pontuação quando cria o nível seguinte.
             if self.level.level_won:
                 self._on_level_won()
             elif self.level.level_lost:
@@ -280,9 +295,12 @@ class Game:
         vidas e pontuação são preservadas entre níveis.
         """
         assert self.level is not None
+        # Guardamos estes valores antes de substituir o objeto Level.
         lives = self.level.player.lives
         score = self.level.player.score
         cheat_active = self.level.cheat_mode
+        # O índice é zero-based internamente, embora a interface mostre níveis
+        # começando em 1.
         self.level_index += 1
 
         if self.level_index >= len(self.config.levels):
@@ -360,6 +378,8 @@ class Game:
         É chamada ao iniciar a partida e após vencer um nível; em caso de
         falha na geração, retorna ao menu principal.
         """
+        # O tamanho da janela depende do mapa; primeiro construímos o nível
+        # para conhecer as suas dimensões.
         try:
             self.level = Level(self.config, index, lives, score, seed=seed)
         except RuntimeError as exc:

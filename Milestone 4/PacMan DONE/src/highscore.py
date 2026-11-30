@@ -4,6 +4,7 @@ import os
 import re
 from typing import Optional
 
+# Os recordes são mantidos num ficheiro JSON pequeno e validado em memória.
 logger = logging.getLogger(__name__)
 MAX_ENTRIES: int = 10
 NAME_PATTERN: re.Pattern[str] = re.compile(r"^[a-zA-Z0-9 ]{1,10}$")
@@ -20,6 +21,7 @@ def _validate_name(name: str) -> str:
 
     É usada sempre que um novo recorde é criado ou carregado do arquivo.
     """
+    # Removemos espaços nas extremidades e aplicamos o limite antes da regex.
     name = name.strip()[:10]
     if not name or not NAME_PATTERN.match(name):
         return "Player"
@@ -71,6 +73,7 @@ class HighscoreSystem:
         É chamado ao iniciar o sistema de recordes; se o arquivo não existe
         ou não pode ser lido, começa com uma tabela vazia.
         """
+        # A primeira execução é normal e começa sem ficheiro de recordes.
         if not os.path.exists(self.filename):
             self.entries = []
             return
@@ -79,6 +82,7 @@ class HighscoreSystem:
                 raw: object = json.load(f)
             if not isinstance(raw, list):
                 raise ValueError("Root must be a list")
+            # Só itens com formato de objeto podem representar um recorde.
             loaded: list[HighscoreEntry] = []
             for item in raw:
                 if isinstance(item, dict):
@@ -88,6 +92,8 @@ class HighscoreSystem:
                         loaded.append(HighscoreEntry(name, score))
                     except (TypeError, ValueError):
                         pass
+            # Ordenar uma vez aqui permite que as restantes operações assumam
+            # que a lista está sempre do maior para o menor resultado.
             self.entries = sorted(
                 loaded,
                 key=lambda e: e.score,
@@ -102,6 +108,8 @@ class HighscoreSystem:
 
         É chamada ao confirmar o nome do jogador e ao encerrar o jogo.
         """
+        # Criamos a pasta de destino se necessário, incluindo o caso em que
+        # filename aponta apenas para um ficheiro na pasta atual.
         try:
             os.makedirs(os.path.dirname(self.filename) or ".", exist_ok=True)
             with open(self.filename, "w", encoding="utf-8") as f:
@@ -121,9 +129,11 @@ class HighscoreSystem:
 
         É chamada quando o jogador confirma a tela de entrada do nome.
         """
+        # O construtor normaliza nome e pontuação antes de inserir o registo.
         entry = HighscoreEntry(name, score)
         self.entries.append(entry)
         self.entries.sort(key=lambda e: e.score, reverse=True)
+        # Cortar a lista mantém a tabela limitada e descarta o pior resultado.
         self.entries = self.entries[:MAX_ENTRIES]
         if entry in self.entries:
             return self.entries.index(entry) + 1

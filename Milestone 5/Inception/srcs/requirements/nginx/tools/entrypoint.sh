@@ -1,12 +1,6 @@
 #!/bin/bash
-# ============================================================================
-# NGINX entrypoint.
-#   1. Render the real nginx.conf from the template (substitute DOMAIN_NAME
-#      only — every other "$..." nginx variable is left untouched thanks to
-#      envsubst's explicit variable list).
-#   2. Generate a self-signed TLS certificate for DOMAIN_NAME if missing.
-#   3. exec nginx in the foreground, so it becomes PID 1.
-# ============================================================================
+# Render nginx.conf from template (only our 3 variables are substituted, the
+# nginx $variables are untouched), make a self-signed cert, exec nginx (PID 1).
 set -e
 
 envsubst '${DOMAIN_NAME} ${NGINX_PORT} ${WP_FPM_PORT}' \

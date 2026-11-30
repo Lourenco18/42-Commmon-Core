@@ -25,6 +25,8 @@ class Level:
 
         É chamado por ``Game`` no início da partida ou ao avançar de nível.
         """
+        # O nível recebe o estado persistente do jogador, mas cria um novo
+        # labirinto, Pac-Man, fantasmas e itens.
         self.config = config
         self.level_index = level_index
         spec = config.levels[min(level_index, len(config.levels) - 1)]
@@ -55,6 +57,8 @@ class Level:
             (self.maze.height - 1, 0),
             (self.maze.height - 1, self.maze.width - 1),
         ]
+        # progress varia de 0 a 1 e torna gradualmente os fantasmas mais
+        # rápidos, reduzindo o intervalo entre os movimentos.
         progress = self._level_progress()
         start_normal = Ghost.NORMAL_INTERVAL
         end_normal = Player.BASE_INTERVAL
@@ -74,6 +78,8 @@ class Level:
         eyes_wander_duration = round(
             Ghost.EYES_WANDER_DURATION * (1.0 - progress)
         )
+        # Todos os fantasmas partem de um canto, mas partilham os tempos
+        # calculados para este nível.
         self.ghosts: list[Ghost] = [
             Ghost(
                 r,
@@ -105,6 +111,8 @@ class Level:
 
         É usado para distribuir itens sem colocá-los em áreas inacessíveis.
         """
+        # BFS percorre apenas corredores conectados, evitando colocar itens
+        # em zonas que Pac-Man nunca conseguiria alcançar.
         visited: set[tuple[int, int]] = {start}
         queue: list[tuple[int, int]] = [start]
         while queue:
@@ -123,6 +131,8 @@ class Level:
 
         É chamado durante a criação do nível, logo após gerar o labirinto.
         """
+        # O centro é a posição preferida; se for parede, procuramos o corredor
+        # válido mais próximo através de uma busca em largura.
         center = (self.maze.height // 2, self.maze.width // 2)
         if self.maze.neighbours(*center):
             return center
@@ -147,6 +157,8 @@ class Level:
         É executada uma vez durante a preparação do nível, após definir
         a posição inicial do jogador.
         """
+        # Super-pacgums ficam nos quatro cantos, enquanto as pacgums normais
+        # são distribuídas aleatoriamente nos restantes corredores alcançáveis.
         corner_cells = {
             (0, 0),
             (0, self.maze.width - 1),
@@ -174,6 +186,7 @@ class Level:
         É chamada pelo loop do jogo enquanto a partida está ativa. Após mover
         todos os personagens, verifica itens coletados, colisões e vitória.
         """
+        # Um nível terminado fica congelado até Game decidir a próxima tela.
         if self.level_won or self.level_lost:
             return
         if not self.time_frozen:
@@ -184,6 +197,8 @@ class Level:
                 return
         old_player_pos = (self.player.row, self.player.col)
         old_ghost_positions = [(g.row, g.col) for g in self.ghosts]
+        # Primeiro movemos Pac-Man; depois os fantasmas recebem a posição
+        # atualizada e podem reagir ao movimento do jogador no mesmo frame.
         self.player.update(self.maze)
         blinky_pos = (
             (self.ghosts[0].row, self.ghosts[0].col) if self.ghosts else None
@@ -206,6 +221,8 @@ class Level:
         É chamada a cada atualização depois do movimento: Pacgums dão pontos
         e Super Pacgums também deixam os fantasmas vulneráveis.
         """
+        # As colisões usam coordenadas inteiras: cada célula só pode ser
+        # consumida uma vez graças à flag eaten.
         pr, pc = self.player.row, self.player.col
         for pg in self.pacgums:
             if not pg.eaten and pg.row == pr and pg.col == pc:
@@ -232,6 +249,8 @@ class Level:
         É chamada após o movimento. Comer um fantasma vulnerável dá pontos;
         tocar um fantasma perseguidor remove vida e pode encerrar o nível.
         """
+        # Verificamos tanto a mesma célula como a troca de posições, para não
+        # permitir que dois personagens atravessem-se sem colisão.
         pr, pc = self.player.row, self.player.col
         for ghost, old_ghost_pos in zip(self.ghosts, old_ghost_positions):
             same_cell = ghost.row == pr and ghost.col == pc
