@@ -1,0 +1,186 @@
+ ✔ Container nginx        Removed                                                                   0.2s
+ ✔ Container wordpress    Removed                                                                   0.2s
+ ✔ Container mariadb      Removed                                                                   0.3s
+ ✔ Network srcs_inception Removed                                                                   0.1s
+Data directories ready in /home/dasantos/data
+Secrets ready in ./secrets
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env up -d --build
+[+] Building 1.1s (33/33) FINISHED                                                                      
+ => [internal] load local bake definitions                                                         0.0s
+ => => reading from stdin 1.46kB                                                                   0.0s
+ => [nginx internal] load build definition from Dockerfile                                         0.0s
+ => => transferring dockerfile: 447B                                                               0.0s
+ => [wordpress internal] load build definition from Dockerfile                                     0.0s
+ => => transferring dockerfile: 1.43kB                                                             0.0s
+ => [mariadb internal] load build definition from Dockerfile                                       0.0s
+ => => transferring dockerfile: 538B                                                               0.0s
+ => [wordpress internal] load metadata for docker.io/library/debian:bookworm-slim                  0.4s
+ => [mariadb internal] load .dockerignore                                                          0.0s
+ => => transferring context: 56B                                                                   0.0s
+ => [nginx internal] load .dockerignore                                                            0.0s
+ => => transferring context: 56B                                                                   0.0s
+ => [wordpress internal] load .dockerignore                                                        0.0s
+ => => transferring context: 56B                                                                   0.0s
+ => [mariadb 1/8] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff  0.0s
+ => => resolve docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c5  0.0s
+ => [wordpress internal] load build context                                                        0.0s
+ => => transferring context: 61B                                                                   0.0s
+ => [mariadb internal] load build context                                                          0.0s
+ => => transferring context: 115B                                                                  0.0s
+ => [nginx internal] load build context                                                            0.0s
+ => => transferring context: 134B                                                                  0.0s
+ => CACHED [mariadb 2/5] RUN apt-get update && apt-get install -y --no-install-recommends          0.0s
+ => CACHED [mariadb 3/5] COPY conf/my.cnf /etc/mysql/mariadb.conf.d/50-server.cnf                  0.0s
+ => CACHED [mariadb 4/5] COPY tools/setup.sh /usr/local/bin/setup.sh                               0.0s
+ => CACHED [mariadb 5/5] RUN chmod +x /usr/local/bin/setup.sh     && mkdir -p /var/run/mysqld      0.0s
+ => CACHED [nginx 2/5] RUN apt-get update && apt-get install -y --no-install-recommends         n  0.0s
+ => CACHED [nginx 3/5] COPY conf/nginx.conf.template /etc/nginx/conf.d/nginx.conf.template         0.0s
+ => CACHED [nginx 4/5] COPY tools/entrypoint.sh /usr/local/bin/entrypoint.sh                       0.0s
+ => CACHED [nginx 5/5] RUN chmod +x /usr/local/bin/entrypoint.sh                                   0.0s
+ => CACHED [wordpress 2/8] RUN apt-get update && apt-get install -y --no-install-recommends        0.0s
+ => CACHED [wordpress 3/8] RUN curl -sS -o /usr/local/bin/wp         https://raw.githubuserconten  0.0s
+ => CACHED [wordpress 4/8] RUN curl -sS https://wordpress.org/latest.tar.gz -o /tmp/wordpress.tar  0.0s
+ => CACHED [wordpress 5/8] RUN sed -i "s/;listen.owner = www-data/listen.owner = www-data/" /etc/  0.0s
+ => CACHED [wordpress 6/8] COPY tools/setup.sh /usr/local/bin/setup.sh                             0.0s
+ => CACHED [wordpress 7/8] RUN chmod +x /usr/local/bin/setup.sh                                    0.0s
+ => CACHED [wordpress 8/8] WORKDIR /var/www/html                                                   0.0s
+ => [wordpress] exporting to image                                                                 0.2s
+ => => exporting layers                                                                            0.0s
+ => => exporting manifest sha256:4c528b2f7b57092d0575565fd30fcde238903e742fd9a2bab6e784dad38829fb  0.0s
+ => => exporting config sha256:030f0e38b15f53138fe6ad0f21d854115f8d72ef086a694ae8781d4b0cd5316d    0.0s
+ => => exporting attestation manifest sha256:23de4c050dc47425a196943829352e8a2bb77ff3aeffc9d054b6  0.1s
+ => => exporting manifest list sha256:3dd12b97b53c9e1a3829274112bf3f0dcdab84df85682ded6748a430cf7  0.0s
+ => => naming to docker.io/library/wordpress:latest                                                0.0s
+ => => unpacking to docker.io/library/wordpress:latest                                             0.0s
+ => [nginx] exporting to image                                                                     0.2s
+ => => exporting layers                                                                            0.0s
+ => => exporting manifest sha256:977badf0586d8b07559ea70ad01754a913c52c9bb24e98fd2db066ad2a599195  0.0s
+ => => exporting config sha256:3025ef232600427bad3be7f184be7d370c27ed83fb61f444ae3848840cdf76ba    0.0s
+ => => exporting attestation manifest sha256:5c6602bcfdd47e4c0a6e64cb4e2e73ebbb83b1ed59329e4a5326  0.1s
+ => => exporting manifest list sha256:9b019a6611d26b865318b75fc307819d0f8cd6a465891f2f7081eddbc82  0.0s
+ => => naming to docker.io/library/nginx:latest                                                    0.0s
+ => => unpacking to docker.io/library/nginx:latest                                                 0.0s
+ => [mariadb] exporting to image                                                                   0.2s
+ => => exporting layers                                                                            0.0s
+ => => exporting manifest sha256:72f3de932c70dcfc319dfcf3c941bdce331c574d9150abfc0bd3bb289f15249c  0.0s
+ => => exporting config sha256:75a4ea6fd813abe026ea7b4c3bc57b6f48a2ccff627b35d9b13c028adf9a130e    0.0s
+ => => exporting attestation manifest sha256:c04e0051f2abf91bf63252b5a116caa75cb4e2b7642b0c26623a  0.1s
+ => => exporting manifest list sha256:41671ffacc00aada5da43904afaf76e40484c239e75fe3a956691bdce82  0.0s
+ => => naming to docker.io/library/mariadb:latest                                                  0.0s
+ => => unpacking to docker.io/library/mariadb:latest                                               0.0s
+ => [nginx] resolving provenance for metadata file                                                 0.1s
+ => [mariadb] resolving provenance for metadata file                                               0.1s
+ => [wordpress] resolving provenance for metadata file                                             0.0s
+[+] up 7/7
+ ✔ Image wordpress        Built                                                                     1.2s
+ ✔ Image nginx            Built                                                                     1.2s
+ ✔ Image mariadb          Built                                                                     1.1s
+ ✔ Network srcs_inception Created                                                                   0.0s
+ ✔ Container mariadb      Started                                                                   0.3s
+ ✔ Container wordpress    Started                                                                   0.5s
+ ✔ Container nginx        Started                                                                   0.6s
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (35) Send failure: Broken pipe
+000
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env down
+[+] down 4/4
+ ✔ Container nginx        Removed                                                                  10.2s
+ ✔ Container wordpress    Removed                                                                   0.2s
+ ✔ Container mariadb      Removed                                                                   0.2s
+ ✔ Network srcs_inception Removed                                                                   0.1s
+Data directories ready in /home/dasantos/data
+Secrets ready in ./secrets
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env up -d --build
+[+] Building 0.8s (33/33) FINISHED                                                                      
+ => [internal] load local bake definitions                                                         0.0s
+ => => reading from stdin 1.46kB                                                                   0.0s
+ => [wordpress internal] load build definition from Dockerfile                                     0.0s
+ => => transferring dockerfile: 1.43kB                                                             0.0s
+ => [mariadb internal] load build definition from Dockerfile                                       0.0s
+ => => transferring dockerfile: 538B                                                               0.0s
+ => [nginx internal] load build definition from Dockerfile                                         0.0s
+ => => transferring dockerfile: 447B                                                               0.0s
+ => [mariadb internal] load metadata for docker.io/library/debian:bookworm-slim                    0.2s
+ => [mariadb internal] load .dockerignore                                                          0.0s
+ => => transferring context: 56B                                                                   0.0s
+ => [nginx internal] load .dockerignore                                                            0.0s
+ => => transferring context: 56B                                                                   0.0s
+ => [wordpress internal] load .dockerignore                                                        0.0s
+ => => transferring context: 56B                                                                   0.0s
+ => [mariadb 1/5] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff  0.0s
+ => => resolve docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c5  0.0s
+ => [nginx internal] load build context                                                            0.0s
+ => => transferring context: 134B                                                                  0.0s
+ => [wordpress internal] load build context                                                        0.0s
+ => => transferring context: 61B                                                                   0.0s
+ => [mariadb internal] load build context                                                          0.0s
+ => => transferring context: 115B                                                                  0.0s
+ => CACHED [wordpress 2/8] RUN apt-get update && apt-get install -y --no-install-recommends        0.0s
+ => CACHED [wordpress 3/8] RUN curl -sS -o /usr/local/bin/wp         https://raw.githubuserconten  0.0s
+ => CACHED [wordpress 4/8] RUN curl -sS https://wordpress.org/latest.tar.gz -o /tmp/wordpress.tar  0.0s
+ => CACHED [wordpress 5/8] RUN sed -i "s/;listen.owner = www-data/listen.owner = www-data/" /etc/  0.0s
+ => CACHED [wordpress 6/8] COPY tools/setup.sh /usr/local/bin/setup.sh                             0.0s
+ => CACHED [wordpress 7/8] RUN chmod +x /usr/local/bin/setup.sh                                    0.0s
+ => CACHED [wordpress 8/8] WORKDIR /var/www/html                                                   0.0s
+ => CACHED [nginx 2/5] RUN apt-get update && apt-get install -y --no-install-recommends         n  0.0s
+ => CACHED [nginx 3/5] COPY conf/nginx.conf.template /etc/nginx/conf.d/nginx.conf.template         0.0s
+ => CACHED [nginx 4/5] COPY tools/entrypoint.sh /usr/local/bin/entrypoint.sh                       0.0s
+ => CACHED [nginx 5/5] RUN chmod +x /usr/local/bin/entrypoint.sh                                   0.0s
+ => CACHED [mariadb 2/5] RUN apt-get update && apt-get install -y --no-install-recommends          0.0s
+ => CACHED [mariadb 3/5] COPY conf/my.cnf /etc/mysql/mariadb.conf.d/50-server.cnf                  0.0s
+ => CACHED [mariadb 4/5] COPY tools/setup.sh /usr/local/bin/setup.sh                               0.0s
+ => CACHED [mariadb 5/5] RUN chmod +x /usr/local/bin/setup.sh     && mkdir -p /var/run/mysqld      0.0s
+ => [wordpress] exporting to image                                                                 0.2s
+ => => exporting layers                                                                            0.0s
+ => => exporting manifest sha256:4c528b2f7b57092d0575565fd30fcde238903e742fd9a2bab6e784dad38829fb  0.0s
+ => => exporting config sha256:030f0e38b15f53138fe6ad0f21d854115f8d72ef086a694ae8781d4b0cd5316d    0.0s
+ => => exporting attestation manifest sha256:5ff7726397577274b17fe105c71ad4858a2b2b06eb8168d1be37  0.1s
+ => => exporting manifest list sha256:16a72d3a6fbc9033e44fb78b9c3da5a6f3dd53377f05445a260310fd2b8  0.0s
+ => => naming to docker.io/library/wordpress:latest                                                0.0s
+ => => unpacking to docker.io/library/wordpress:latest                                             0.0s
+ => [mariadb] exporting to image                                                                   0.2s
+ => => exporting layers                                                                            0.0s
+ => => exporting manifest sha256:72f3de932c70dcfc319dfcf3c941bdce331c574d9150abfc0bd3bb289f15249c  0.0s
+ => => exporting config sha256:75a4ea6fd813abe026ea7b4c3bc57b6f48a2ccff627b35d9b13c028adf9a130e    0.0s
+ => => exporting attestation manifest sha256:7a529734340498211ccd60dc200625a1b50630fb8500759e22c5  0.1s
+ => => exporting manifest list sha256:80e4bc19da5911b301cc5cb502238a0395dbc2c29d8c95f3a8b68255b9d  0.0s
+ => => naming to docker.io/library/mariadb:latest                                                  0.0s
+ => => unpacking to docker.io/library/mariadb:latest                                               0.0s
+ => [nginx] exporting to image                                                                     0.2s
+ => => exporting layers                                                                            0.0s
+ => => exporting manifest sha256:977badf0586d8b07559ea70ad01754a913c52c9bb24e98fd2db066ad2a599195  0.0s
+ => => exporting config sha256:3025ef232600427bad3be7f184be7d370c27ed83fb61f444ae3848840cdf76ba    0.0s
+ => => exporting attestation manifest sha256:a731f8db99e94e29ce4b9f13ca976a4db1ecb48634adf4a2fca0  0.0s
+ => => exporting manifest list sha256:45c52b204c4207715adb41455b340932b8e2d3e0497114407e83843b9e8  0.0s
+ => => naming to docker.io/library/nginx:latest                                                    0.0s
+ => => unpacking to docker.io/library/nginx:latest                                                 0.0s
+ => [nginx] resolving provenance for metadata file                                                 0.1s
+ => [mariadb] resolving provenance for metadata file                                               0.0s
+ => [wordpress] resolving provenance for metadata file                                             0.0s
+[+] up 7/7
+ ✔ Image wordpress        Built                                                                     0.9s
+ ✔ Image nginx            Built                                                                     0.9s
+ ✔ Image mariadb          Built                                                                     0.9s
+ ✔ Network srcs_inception Created                                                                   0.0s
+ ✔ Container mariadb      Started                                                                   0.3s
+ ✔ Container wordpress    Started                                                                   0.4s
+ ✔ Container nginx        Started                                                                   0.6s
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (35) Send failure: Broken pipe
+000
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env ps
+NAME        IMAGE       COMMAND                  SERVICE     CREATED        STATUS                  PORTS
+mariadb     mariadb     "/usr/local/bin/setu…"   mariadb     1 second ago   Up Less than a second   3306/tcp
+nginx       nginx       "/usr/local/bin/entr…"   nginx       1 second ago   Up Less than a second   0.0.0.0:443->443/tcp, [::]:443->443/tcp
+wordpress   wordpress   "/usr/local/bin/setu…"   wordpress   1 second ago   Up Less than a second   9000/tcp
+dasantos@dasantos:~/inception$ comando | xclip -selection clipboard
+-bash: xclip: command not found
+-bash: comando: command not found
+dasantos@dasantos:~/inception$ xclip -selection clipboard
+-bash: xclip: command not found
+dasantos@dasantos:~/inception$ 
+
