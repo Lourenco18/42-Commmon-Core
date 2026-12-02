@@ -1,6 +1,6 @@
 #!/bin/bash
 # Wait for MariaDB, install/configure WordPress on first boot with wp-cli,
-# then `exec php-fpm -F` so php-fpm is PID 1.
+# then `exec php-fpm -F` so php-fpm is PID 1. No background process.
 set -e
 
 DB_PASSWORD=$(cat "${MYSQL_PASSWORD_FILE}")
@@ -9,11 +9,28 @@ WP_USER_PASSWORD=$(cat "${WP_USER_PASSWORD_FILE}")
 
 sed -i "s/^listen = .*/listen = ${WP_FPM_PORT}/" /etc/php/8.2/fpm/pool.d/www.conf
 
+# Bounded wait for the database (about 2 minutes). If it never answers the
+# container exits and Docker restarts it.
 echo "[wordpress] Waiting for MariaDB at ${MYSQL_HOST}:${MYSQL_PORT}..."
-until mysqladmin ping -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_USER}" -p"${DB_PASSWORD}" --silent 2>/dev/null; do
+ready=0
+for i in $(seq 1 60); do
+    if mysqladmin ping -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_USER}" -p"${DB_PASSWORD}" --silent 2>/dev/null; then
+        ready=1
+        break
+    fi
     sleep 2
 done
+if [ "${ready}" -ne 1 ]; then
+    echo "[wordpress] MariaDB did not become ready in time." >&2
+    exit 1
+fi
 echo "[wordpress] MariaDB is up."
+
+# First start: the volume is empty, copy WordPress into it
+if [ ! -f /var/www/html/wp-settings.php ]; then
+    echo "[wordpress] Copying WordPress files into the volume..."
+    cp -a /usr/src/wordpress/. /var/www/html/
+fi
 
 cd /var/www/html
 
@@ -49,7 +66,7 @@ else
     echo "[wordpress] Existing installation found, skipping install."
 fi
 
-# Re-apply DB host and site URL on every boot (port changes after install)
+# Re-apply DB host and site URL on every boot (covers later port changes)
 if [ "${NGINX_PORT}" = "443" ]; then
     SITE_URL="https://${DOMAIN_NAME}"
 else

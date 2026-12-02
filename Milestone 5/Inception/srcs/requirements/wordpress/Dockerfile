@@ -6,21 +6,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         mariadb-client curl ca-certificates less \
     && rm -rf /var/lib/apt/lists/*
 
+# wp-cli: installs and configures WordPress without the web wizard
 RUN curl -sS -o /usr/local/bin/wp \
         https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
     && chmod +x /usr/local/bin/wp
 
+# WordPress core kept in the image; copied into the volume on first start
 RUN curl -sS https://wordpress.org/latest.tar.gz -o /tmp/wordpress.tar.gz \
-    && mkdir -p /var/www/html \
-    && tar -xzf /tmp/wordpress.tar.gz -C /var/www/html --strip-components=1 \
-    && rm -f /tmp/wordpress.tar.gz \
-    && chown -R www-data:www-data /var/www/html
+    && mkdir -p /usr/src/wordpress \
+    && tar -xzf /tmp/wordpress.tar.gz -C /usr/src/wordpress --strip-components=1 \
+    && rm -f /tmp/wordpress.tar.gz
 
-# php-fpm listens on TCP; port is applied at start from $WP_FPM_PORT
+# php-fpm listens on TCP (nginx side); the port is applied at start
 RUN sed -i "s/;listen.owner = www-data/listen.owner = www-data/" /etc/php/8.2/fpm/pool.d/www.conf \
     && sed -i "s/;listen.group = www-data/listen.group = www-data/" /etc/php/8.2/fpm/pool.d/www.conf \
     && sed -i "s/^;clear_env = no/clear_env = no/" /etc/php/8.2/fpm/pool.d/www.conf \
-    && mkdir -p /run/php
+    && mkdir -p /run/php /var/www/html
 
 COPY tools/setup.sh /usr/local/bin/setup.sh
 RUN chmod +x /usr/local/bin/setup.sh

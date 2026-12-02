@@ -5,7 +5,7 @@ services:
       context: ./requirements/mariadb
     image: mariadb
     container_name: mariadb
-    restart: on-failure:5
+    restart: always
     env_file: .env
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
@@ -26,7 +26,7 @@ services:
       context: ./requirements/wordpress
     image: wordpress
     container_name: wordpress
-    restart: on-failure:5
+    restart: always
     env_file: .env
     environment:
       MYSQL_HOST: mariadb
@@ -60,7 +60,7 @@ services:
       context: ./requirements/nginx
     image: nginx
     container_name: nginx
-    restart: on-failure:5
+    restart: always
     env_file: .env
     environment:
       DOMAIN_NAME: ${DOMAIN_NAME}

@@ -1,34 +1,34 @@
 #!/bin/bash
-# First boot: init DB + create user/password. Always ends with `exec mysqld`
-# so mysqld is PID 1 (no tail -f, no infinite loop).
+# First boot: create the system tables if missing, then create the WordPress
+# database and user with `mysqld --bootstrap` (foreground, no background
+# process). The script always ends with `exec mysqld`, so mysqld is PID 1.
 set -e
 
 DB_PASSWORD=$(cat "${MYSQL_PASSWORD_FILE}")
 DB_ROOT_PASSWORD=$(cat "${MYSQL_ROOT_PASSWORD_FILE}")
 
+# The data directory comes from the host volume: give it to the mysql user
+mkdir -p /var/lib/mysql /run/mysqld
+chown -R mysql:mysql /var/lib/mysql /run/mysqld
+
+# 1) System tables (the Debian package may already have created them)
 if [ ! -d "/var/lib/mysql/mysql" ]; then
-    echo "[mariadb] First run: initialising data directory..."
+    echo "[mariadb] Initialising system tables..."
     mysql_install_db --user=mysql --datadir=/var/lib/mysql > /dev/null
+fi
 
-    # Temporary local-only server (no network) used only for the bootstrap SQL
-    mysqld --user=mysql --skip-networking --datadir=/var/lib/mysql &
-    tmp_pid="$!"
-
-    for i in $(seq 1 30); do
-        mysqladmin --silent ping && break
-        sleep 1
-    done
-
-    mysql -u root <<-EOSQL
-        CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE}\`;
-        CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
-        GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%';
-        ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASSWORD}';
-        FLUSH PRIVILEGES;
+# 2) Application database and user: done once, detected by the database folder
+if [ ! -d "/var/lib/mysql/${MYSQL_DATABASE}" ]; then
+    echo "[mariadb] Creating database ${MYSQL_DATABASE} and user ${MYSQL_USER}..."
+    mysqld --user=mysql --datadir=/var/lib/mysql --bootstrap << EOSQL
+FLUSH PRIVILEGES;
+CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE}\`;
+CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+ALTER USER '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%';
+ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASSWORD}';
+FLUSH PRIVILEGES;
 EOSQL
-
-    mysqladmin -u root -p"${DB_ROOT_PASSWORD}" shutdown
-    wait "${tmp_pid}" 2>/dev/null || true
     echo "[mariadb] Initialisation complete."
 fi
 

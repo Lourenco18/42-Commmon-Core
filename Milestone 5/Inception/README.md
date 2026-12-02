@@ -84,3 +84,168 @@ entrypoint scripts, `docker-compose.yml`, Makefile and documentation, and to
 prepare a self-evaluation checklist. All of it was then read, tested on a VM and
 must be understood by the author (PID 1 / `exec` entrypoints, Docker secrets
 flow, named volumes with `driver_opts`, TLS config) before submission.
+
+
+### 1. Send the project to the VM
+
+**Option A: copy the zip from the host** (run on the host, in the folder with the zip):
+
+```bash
+scp -P 2222 inception.zip dasantos@127.0.0.1:~
+```
+```bash
+ssh -p 2222 dasantos@127.0.0.1
+```
+
+```bash
+rm -rf inception && unzip -q inception.zip && cd inception
+```
+
+### 7. Configure the domain and start the project (inside the VM)
+
+```bash
+grep dasantos.42.fr /etc/hosts || echo "127.0.0.1  dasantos.42.fr" | sudo tee -a /etc/hosts
+make
+make ps
+```
+
+The first build takes a few minutes. Then open `https://dasantos.42.fr` in the
+browser **inside the VM** and accept the self-signed certificate warning. The
+administration panel is at `https://dasantos.42.fr/wp-admin`.
+
+### 9. Common problems
+
+| Problem | Fix |
+|---------|-----|
+| VirtualBox error `VERR_DISK_FULL` | The host disk is full. Free space, or store the VM in a larger folder, and recreate it |
+| `Connection refused` on port 2222 | Recreate the NAT rule (step 4); check `sudo systemctl status ssh` inside the VM |
+| `unzip` asks to replace files | Remove the old folder first: `rm -rf ~/inception` |
+| `docker: permission denied` | Log out and in again (or reboot) after `usermod -aG docker` |
+| `permission denied` creating `/home/dasantos/data` | The VM user must be `dasantos`, or run `sudo chown -R $USER /home/dasantos/data` |
+
+## Testing checklist
+
+Copy-paste commands to check the whole stack (run from the repository root,
+inside the virtual machine). Replace nothing: the login is `dasantos`.
+
+### 0. Fresh start
+
+```bash
+docker stop $(docker ps -qa) 2>/dev/null; docker rm $(docker ps -qa) 2>/dev/null; docker rmi -f $(docker images -qa) 2>/dev/null; docker volume rm $(docker volume ls -q) 2>/dev/null; docker network rm $(docker network ls -q) 2>/dev/null
+sudo rm -rf /home/dasantos/data/*
+```
+
+### 1. Static checks
+
+```bash
+ls -a                                                          # Makefile, srcs, README.md, USER_DOC.md, DEV_DOC.md
+grep -rnE "network: *host|links:|--link" srcs Makefile || echo "OK: no host network / links"
+grep -n "networks:" srcs/docker-compose.yml                    # must be present
+grep -rnE "tail -f|sleep infinity|while true| &$" srcs || echo "OK: no forbidden patterns"
+grep -n "^FROM" srcs/requirements/*/Dockerfile                 # debian:bookworm-slim x3
+grep -n "ENTRYPOINT" srcs/requirements/*/Dockerfile            # each one runs a script
+grep -il nginx srcs/requirements/wordpress/Dockerfile srcs/requirements/mariadb/Dockerfile || echo "OK: no nginx in wordpress/mariadb"
+git status --short | grep -i secrets || echo "OK: no secrets tracked"
+```
+
+### 2. Build and run
+
+```bash
+grep dasantos.42.fr /etc/hosts || echo "127.0.0.1  dasantos.42.fr" | sudo tee -a /etc/hosts
+make
+make ps                    # nginx, wordpress, mariadb must be "Up"
+docker images              # nginx, wordpress, mariadb
+docker network ls          # srcs_inception
+```
+
+### 3. NGINX and TLS
+
+```bash
+curl -I --max-time 5 http://dasantos.42.fr || echo "OK: port 80 is closed"
+curl -vk https://dasantos.42.fr 2>&1 | grep -E "SSL connection|TLSv"
+curl -vk --tls-max 1.1 https://dasantos.42.fr 2>&1 | tail -3     # must fail (TLS < 1.2 refused)
+ss -ltn | grep -E ":443|:80 "                                       # only 443 is published
+```
+
+Then open `https://dasantos.42.fr` in the browser (accept the self-signed
+certificate): the WordPress site is shown, not the installation page.
+
+### 4. Volumes
+
+```bash
+docker volume ls
+docker volume inspect srcs_db_data | grep -E "device|Mountpoint"
+docker volume inspect srcs_wp_data | grep -E "device|Mountpoint"
+ls /home/dasantos/data/db /home/dasantos/data/wordpress
+```
+
+Both paths must be under `/home/dasantos/data/`.
+
+### 5. WordPress
+
+```bash
+docker compose -f srcs/docker-compose.yml exec wordpress wp user list --path=/var/www/html --allow-root
+cat secrets/credentials.txt        # administrator password (user: supervisor_le)
+cat secrets/wp_user_password.txt   # second user password (user: johndoe)
+```
+
+In the browser:
+
+1. Log in at `https://dasantos.42.fr/wp-login.php` as `johndoe`, open the
+   "Hello world!" post and add a comment.
+2. Log in at `https://dasantos.42.fr/wp-admin` as `supervisor_le`.
+3. Edit a page (for example "Sample Page"), save it, and check the change on the site.
+
+### 6. MariaDB
+
+```bash
+docker compose -f srcs/docker-compose.yml exec mariadb mysql -u wp_user -p"$(cat secrets/db_password.txt)" wordpress -e "SHOW TABLES;"
+docker compose -f srcs/docker-compose.yml exec mariadb mysql -u root -p"$(cat secrets/db_root_password.txt)" -e "SHOW DATABASES;"
+```
+
+### 7. Persistence
+
+```bash
+sudo reboot
+```
+
+After the reboot, reconnect and run:
+
+```bash
+cd ~/inception && make && make ps
+```
+
+The edited page and the comment must still be there.
+
+### 8. Changing a service's port
+
+Each port is a variable in `srcs/.env`. Change one, restart, test, then restore it.
+
+```bash
+# nginx: 443 -> 8443
+sed -i 's/^NGINX_PORT=.*/NGINX_PORT=8443/' srcs/.env && make restart
+curl -sk -o /dev/null -w "%{http_code}\n" https://dasantos.42.fr:8443     # 200 or 302
+sed -i 's/^NGINX_PORT=.*/NGINX_PORT=443/' srcs/.env && make restart
+
+# php-fpm: 9000 -> 9001
+sed -i 's/^WP_FPM_PORT=.*/WP_FPM_PORT=9001/' srcs/.env && make restart
+curl -sk -o /dev/null -w "%{http_code}\n" https://dasantos.42.fr          # 200 or 302
+sed -i 's/^WP_FPM_PORT=.*/WP_FPM_PORT=9000/' srcs/.env && make restart
+
+# mariadb: 3306 -> 3307
+sed -i 's/^DB_PORT=.*/DB_PORT=3307/' srcs/.env && make restart
+curl -sk -o /dev/null -w "%{http_code}\n" https://dasantos.42.fr          # 200 or 302
+sed -i 's/^DB_PORT=.*/DB_PORT=3306/' srcs/.env && make restart
+```
+
+### 9. Logs and troubleshooting
+
+```bash
+make ps
+make logs
+docker compose -f srcs/docker-compose.yml logs --tail=40 mariadb
+docker compose -f srcs/docker-compose.yml logs --tail=40 wordpress
+docker compose -f srcs/docker-compose.yml logs --tail=40 nginx
+```
+
+To start again from zero: `make re` (this deletes the persisted data).
