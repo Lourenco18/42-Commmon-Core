@@ -51,10 +51,9 @@ ps:
 	$(COMPOSE) ps
 
 clean: down
-	docker system prune -f
 
 fclean: clean
-	docker volume prune -f
+	$(COMPOSE) down --volumes
 	sudo rm -rf $(DATA_DIR)/db $(DATA_DIR)/wordpress
 
 re: fclean all

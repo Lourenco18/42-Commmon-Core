@@ -79,7 +79,7 @@ networks:
   inception:
     driver: bridge
 
-# Docker *named* volumes whose storage lands in /home/<login>/data
+# Docker *named* volumes whose storage lands in /home/dasantos/data
 volumes:
   db_data:
     driver: local

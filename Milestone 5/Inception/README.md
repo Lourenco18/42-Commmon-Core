@@ -13,7 +13,7 @@ no ready-made images, no `latest` tag).
 - **mariadb** — the database (no nginx).
 
 Two Docker named volumes persist the database and the website files (stored in
-`/home/<login>/data`), one Docker bridge network connects the containers, and all
+`/home/dasantos/data`), one Docker bridge network connects the containers, and all
 passwords are injected as Docker secrets.
 
 ```
@@ -50,11 +50,12 @@ isolates processes, filesystem and network, so it starts in seconds, uses far
 less resources and is reproducible from a Dockerfile. The project runs inside
 one VM, but each service is a container.
 
-**Secrets vs Environment Variables.** Environment variables are visible with
-`docker inspect` and tend to leak in logs. Docker secrets are mounted as
-read-only files in `/run/secrets/` at runtime and are never baked into an image
-or shown by `docker inspect`. Here `.env` holds only non-sensitive values;
-every password is a secret, read through `*_FILE` variables.
+**Secrets vs Environment Variables.** Passwords are mounted from local files
+as read-only Compose secrets under `/run/secrets/` and are kept out of image
+layers and password-valued environment variables. Protect the source files and
+keep them out of Git; file-backed Compose secrets do not encrypt those host
+files. Here `.env` holds only non-sensitive values and `*_FILE` variables point
+to the mounted files.
 
 **Docker Network vs Host Network.** With `network: host` the container shares
 the host's network stack (no isolation, port clashes). A user-defined bridge
@@ -65,16 +66,13 @@ network gives private connectivity and DNS by service name (`wordpress`,
 **Docker Volumes vs Bind Mounts.** A bind mount is an arbitrary host path
 managed outside Docker. A named volume is created and tracked by Docker
 (`docker volume ls/inspect`). Here both volumes are named volumes whose
-`driver_opts` place the data in `/home/<login>/data`, as the subject requires.
+`driver_opts` place the data in `/home/dasantos/data`, as the subject requires.
 
 ## Resources
 
 - Docker docs: https://docs.docker.com/
 - Compose file reference: https://docs.docker.com/compose/compose-file/
-- Docker secrets: https://docs.docker.com/engine/swarm/secrets/
 - NGINX docs: https://nginx.org/en/docs/
-- WP-CLI: https://wp-cli.org/
-- MariaDB docs: https://mariadb.com/kb/en/documentation/
 - Dockerfile best practices / PID 1: https://docs.docker.com/build/building/best-practices/
 
 ### Use of AI
@@ -86,13 +84,10 @@ must be understood by the author (PID 1 / `exec` entrypoints, Docker secrets
 flow, named volumes with `driver_opts`, TLS config) before submission.
 
 
-### 1. Send the project to the VM
+## Send the project to the VM
 
 **Option A: copy the zip from the host** (run on the host, in the folder with the zip):
 
-```bash
-scp -P 2222 inception.zip dasantos@127.0.0.1:~
-```
 ```bash
 ssh -p 2222 dasantos@127.0.0.1
 ```
@@ -101,7 +96,7 @@ ssh -p 2222 dasantos@127.0.0.1
 rm -rf inception && unzip -q inception.zip && cd inception
 ```
 
-### 7. Configure the domain and start the project (inside the VM)
+## Configure the domain and start the project (inside the VM)
 
 ```bash
 grep dasantos.42.fr /etc/hosts || echo "127.0.0.1  dasantos.42.fr" | sudo tee -a /etc/hosts
@@ -113,7 +108,7 @@ The first build takes a few minutes. Then open `https://dasantos.42.fr` in the
 browser **inside the VM** and accept the self-signed certificate warning. The
 administration panel is at `https://dasantos.42.fr/wp-admin`.
 
-### 9. Common problems
+## Common problems
 
 | Problem | Fix |
 |---------|-----|
@@ -128,12 +123,15 @@ administration panel is at `https://dasantos.42.fr/wp-admin`.
 Copy-paste commands to check the whole stack (run from the repository root,
 inside the virtual machine). Replace nothing: the login is `dasantos`.
 
-### 0. Fresh start
+### Optional clean start
 
 ```bash
-docker stop $(docker ps -qa) 2>/dev/null; docker rm $(docker ps -qa) 2>/dev/null; docker rmi -f $(docker images -qa) 2>/dev/null; docker volume rm $(docker volume ls -q) 2>/dev/null; docker network rm $(docker network ls -q) 2>/dev/null
-sudo rm -rf /home/dasantos/data/*
+make fclean
 ```
+
+This deletes this project's persisted database and website files under
+`/home/dasantos/data/`. Back them up first if you need to keep them. It does not
+stop or remove other Docker projects on the VM.
 
 ### 1. Static checks
 
@@ -144,8 +142,8 @@ grep -n "networks:" srcs/docker-compose.yml                    # must be present
 grep -rnE "tail -f|sleep infinity|while true| &$" srcs || echo "OK: no forbidden patterns"
 grep -n "^FROM" srcs/requirements/*/Dockerfile                 # debian:bookworm-slim x3
 grep -n "ENTRYPOINT" srcs/requirements/*/Dockerfile            # each one runs a script
-grep -il nginx srcs/requirements/wordpress/Dockerfile srcs/requirements/mariadb/Dockerfile || echo "OK: no nginx in wordpress/mariadb"
-git status --short | grep -i secrets || echo "OK: no secrets tracked"
+if [ -z "$(git ls-files 'secrets/*.txt')" ]; then echo "OK: no secret files tracked"; else echo "FAIL: secret files are tracked"; fi
+git check-ignore -v secrets/credentials.txt
 ```
 
 ### 2. Build and run
@@ -156,6 +154,17 @@ make
 make ps                    # nginx, wordpress, mariadb must be "Up"
 docker images              # nginx, wordpress, mariadb
 docker network ls          # srcs_inception
+for service in wordpress mariadb; do
+  if ! docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec -T "$service" sh -c 'test -f /etc/os-release'; then
+    echo "ERROR: $service is not running"
+    exit 1
+  fi
+  if docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec -T "$service" sh -c 'dpkg-query -s nginx >/dev/null 2>&1'; then
+    echo "FAIL: nginx package is installed in $service"
+  else
+    echo "OK: nginx package is absent from $service"
+  fi
+done
 ```
 
 ### 3. NGINX and TLS
@@ -184,10 +193,11 @@ Both paths must be under `/home/dasantos/data/`.
 ### 5. WordPress
 
 ```bash
-docker compose -f srcs/docker-compose.yml exec wordpress wp user list --path=/var/www/html --allow-root
-cat secrets/credentials.txt        # administrator password (user: supervisor_le)
-cat secrets/wp_user_password.txt   # second user password (user: johndoe)
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec wordpress wp user list --path=/var/www/html --allow-root
 ```
+
+Use the local files in `secrets/` to sign in, and type the passwords directly
+into the browser. Do not paste or publish their contents.
 
 In the browser:
 
@@ -199,9 +209,13 @@ In the browser:
 ### 6. MariaDB
 
 ```bash
-docker compose -f srcs/docker-compose.yml exec mariadb mysql -u wp_user -p"$(cat secrets/db_password.txt)" wordpress -e "SHOW TABLES;"
-docker compose -f srcs/docker-compose.yml exec mariadb mysql -u root -p"$(cat secrets/db_root_password.txt)" -e "SHOW DATABASES;"
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec mariadb mysql -h127.0.0.1 -P3306 -u wp_user -p wordpress -e "SHOW TABLES;"
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec mariadb mysql -u root -p -e "SHOW DATABASES;"
 ```
+
+Each `-p` prompts for the matching password from `secrets/`. The `wp_user`
+command explicitly checks TCP authentication; the root command uses its local
+socket account.
 
 ### 7. Persistence
 
@@ -243,9 +257,9 @@ sed -i 's/^DB_PORT=.*/DB_PORT=3306/' srcs/.env && make restart
 ```bash
 make ps
 make logs
-docker compose -f srcs/docker-compose.yml logs --tail=40 mariadb
-docker compose -f srcs/docker-compose.yml logs --tail=40 wordpress
-docker compose -f srcs/docker-compose.yml logs --tail=40 nginx
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env logs --tail=40 mariadb
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env logs --tail=40 wordpress
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env logs --tail=40 nginx
 ```
 
 To start again from zero: `make re` (this deletes the persisted data).
