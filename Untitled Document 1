@@ -184,3 +184,38 @@ dasantos@dasantos:~/inception$ xclip -selection clipboard
 -bash: xclip: command not found
 dasantos@dasantos:~/inception$ 
 
+dasantos@dasantos:~/inception$ cat New\ Empty\ File 
+dasantos@dasantos:~/inception$ docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec mariadb mysql -h127.0.0.1 -P3306 -u wp_user -p wordpress -e "SHOW TABLES;"
+Enter password: 
++-----------------------+
+| Tables_in_wordpress   |
++-----------------------+
+| wp_commentmeta        |
+| wp_comments           |
+| wp_links              |
+| wp_options            |
+| wp_postmeta           |
+| wp_posts              |
+| wp_term_relationships |
+| wp_term_taxonomy      |
+| wp_termmeta           |
+| wp_terms              |
+| wp_usermeta           |
+| wp_users              |
++-----------------------+
+dasantos@dasantos:~/inception$ docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec mariadb mysql -u root -p -e "SHOW DATABASES;"
+Enter password: 
+ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: YES)
+dasantos@dasantos:~/inception$ docker compose -f srcs/docker-compose.yml --env-file srcs/.env exec mariadb mysql -u root -p -e "SHOW DATABASES;"
+Enter password: 
++--------------------+
+| Database           |
++--------------------+
+| information_schema |
+| mysql              |
+| performance_schema |
+| sys                |
+| test               |
+| wordpress          |
++--------------------+
+dasantos@dasantos:~/inception$ 
