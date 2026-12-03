@@ -96,20 +96,14 @@ ssh -p 2222 dasantos@127.0.0.1
 rm -rf inception && unzip -q inception.zip && cd inception
 ```
 
-## Configure the domain and start the project (inside the VM)
-
-```bash
-grep dasantos.42.fr /etc/hosts || echo "127.0.0.1  dasantos.42.fr" | sudo tee -a /etc/hosts
-make
-make ps
-```
-
 ### General instructions
 
+Run the cleanup below only before evaluation, inside a dedicated VM that has no
+other Docker projects or data to preserve. These commands remove all Docker
+containers, images, volumes and networks on that VM, and erase the project's
+persistent data.
+
 ```bash
-# Destructive, machine-wide commands from the evaluation sheet.
-# Use only in a dedicated evaluation VM after confirming it contains no other
-# Docker projects or data to preserve.
 docker stop $(docker ps -qa)
 docker rm $(docker ps -qa)
 docker rmi -f $(docker images -qa)
@@ -119,7 +113,13 @@ sudo rm -rf /home/dasantos/data/*
 ```
 
 ### Mandatory part
+
+Make sure the domain resolves to the VM, start the project, and inspect the
+resulting Docker resources:
+
 ```bash
+grep -q '127.0.0.1.*dasantos.42.fr' /etc/hosts || \
+  echo '127.0.0.1 dasantos.42.fr' | sudo tee -a /etc/hosts
 make
 make ps
 docker images
@@ -127,14 +127,9 @@ docker network ls
 docker volume ls
 ```
 
-### Simple setup
-
-```bash
-grep -q '127.0.0.1.*dasantos.42.fr' /etc/hosts || \
-  echo '127.0.0.1 dasantos.42.fr' | sudo tee -a /etc/hosts
-make
-make ps
-```
+Show `Makefile` and point out how `make` prepares data directories and secrets,
+then builds and starts the Compose services. Explain what `clean` and `fclean`
+remove.
 
 In the browser, open `http://dasantos.42.fr` and confirm it does not connect.
 Then open `https://dasantos.42.fr`, accept the self-signed certificate warning
@@ -142,6 +137,20 @@ for this local test, and confirm the configured WordPress site appears instead
 of the installation wizard.
 
 ### Docker Basics
+
+When asked to explain the implementation, open and show these files in an
+editor:
+
+- The three service Dockerfiles under `srcs/requirements/`: point out that each
+  starts from `debian:bookworm-slim`, installs only its service dependencies,
+  and uses a project entrypoint. In the WordPress and MariaDB Dockerfiles, show
+  that NGINX is not installed.
+- `srcs/requirements/mariadb/tools/setup.sh` and
+  `srcs/requirements/wordpress/tools/setup.sh`: point out secret-file reads,
+  initialization/configuration, and the final `exec` that runs the service as
+  PID 1.
+- `srcs/requirements/nginx/tools/entrypoint.sh`: point out template rendering,
+  self-signed certificate generation, and `exec nginx`.
 
 ```bash
 for service in nginx wordpress mariadb; do
@@ -169,6 +178,14 @@ done
 
 ### Docker Network
 
+Show `srcs/docker-compose.yml` once. Point out the user-defined `inception`
+bridge, the three services connected to it, service-name communication, and
+that only NGINX publishes a host port. Also show the `networks` section, both
+named volumes and their host paths, and the secret file mappings. Explain that
+there is no host network or `links` configuration. Revisit this same file in
+the WordPress and MariaDB sections only to point to each service's volume and
+secrets.
+
 ```bash
 grep -n 'networks:' srcs/docker-compose.yml
 grep -nE 'network:[[:space:]]*host|links:|--link' \
@@ -177,6 +194,13 @@ docker network ls
 ```
 
 ### NGINX with SSL/TLS
+
+Show `srcs/requirements/nginx/conf/nginx.conf.template`. Point out the
+configured listen port, domain, TLS certificate paths, TLSv1.2/TLSv1.3-only
+setting, and the PHP FastCGI connection to WordPress, including the HTTPS
+parameter sent to PHP. The NGINX Dockerfile was shown in Docker Basics; show
+`srcs/requirements/nginx/tools/entrypoint.sh` for certificate creation and
+template rendering.
 
 ```bash
 curl -I --max-time 5 http://dasantos.42.fr || echo 'OK: HTTP is closed'
@@ -187,6 +211,13 @@ ss -ltn | grep -E ':443|:80 '
 
 
 ### WordPress with php-fpm and its volume
+
+Show `srcs/requirements/wordpress/Dockerfile` and
+`srcs/requirements/wordpress/tools/setup.sh`. Point out that the service runs
+PHP-FPM (not NGINX), WP-CLI installs/configures WordPress, database readiness
+is checked before setup, and the script ends by executing PHP-FPM. In the
+already-shown `srcs/docker-compose.yml`, point to the `wp_data` mount and the
+secrets passed to this service; do not reveal or display secret values.
 
 ```bash
 docker compose -f srcs/docker-compose.yml --env-file srcs/.env \
@@ -208,10 +239,14 @@ In the browser:
 
 ### MariaDB and its volume
 
-Show `srcs/requirements/mariadb/Dockerfile`,
-`srcs/requirements/mariadb/tools/setup.sh`,
-`srcs/requirements/mariadb/conf/my.cnf`, and the database volume in
-`srcs/docker-compose.yml`.
+Show `srcs/requirements/mariadb/Dockerfile` and point out the MariaDB packages,
+the copied configuration and setup script, and its entrypoint. Show
+`srcs/requirements/mariadb/tools/setup.sh` and explain first-run database/user
+creation, reading passwords from mounted secret files, and `exec mysqld`. Show
+`srcs/requirements/mariadb/conf/my.cnf` and point out the data directory and
+network bind address. Finally, revisit the `db_data` volume and database
+secret mappings in the already-shown `srcs/docker-compose.yml`. Do not reveal
+or display secret values.
 
 ```bash
 docker volume inspect srcs_db_data | grep -E 'device|Mountpoint'
@@ -241,7 +276,15 @@ docker compose -f srcs/docker-compose.yml --env-file srcs/.env \
   exec mariadb mysql -h127.0.0.1 -P3306 -u wp_user -p \
   wordpress -e 'SHOW TABLES;'
 ```
+
+In the browser, confirm the comment and page edit are still present after the
+reboot.
+
 ### Configuration modification
+
+Before changing the port, show `srcs/.env` and point out the `NGINX_PORT`
+setting. Change only that value for this test; do not display password or
+secret values.
 
 ```bash
 sudo ss -ltn | grep -E ':8443[[:space:]]' || echo '8443 appears free'
@@ -252,7 +295,8 @@ curl -k -o /dev/null -w '%{http_code}\n' \
 ```
 
 In the browser, open `https://dasantos.42.fr:8443` and show the same WordPress
-site. Restore the original port and verify the standard URL again:
+site. Show `srcs/.env` again to confirm the temporary port value. Restore the
+original port and verify the standard URL again:
 
 ```bash
 sed -i 's/^NGINX_PORT=.*/NGINX_PORT=443/' srcs/.env
@@ -261,10 +305,14 @@ curl -k -o /dev/null -w '%{http_code}\n' https://dasantos.42.fr
 make ps
 ```
 
-In the browser, reopen `https://dasantos.42.fr`. If 8443 is occupied, choose
-another free port and use it in both edits and the browser URL.
+In the browser, reopen `https://dasantos.42.fr` and confirm the site works on
+the restored standard port. If 8443 is occupied, choose another free port and
+use it in both edits and the browser URL.
 
 ### Logs and troubleshooting
+
+Use these commands only if a service fails to start or the browser test does
+not work:
 
 ```bash
 make ps
