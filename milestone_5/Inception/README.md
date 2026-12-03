@@ -89,6 +89,7 @@ flow, named volumes with `driver_opts`, TLS config) before submission.
 **Option A: copy the zip from the host** (run on the host, in the folder with the zip):
 
 ```bash
+scp -P 2222 inception.zip dasantos@127.0.0.1:~
 ssh -p 2222 dasantos@127.0.0.1
 ```
 
@@ -112,6 +113,64 @@ docker network rm $(docker network ls -q) 2>/dev/null
 sudo rm -rf /home/dasantos/data/*
 ```
 
+### Checks from the evaluation sheet
+
+The data cleanup command is in General instructions above. Replace dasantos
+with the evaluated student's login if it is different. After cleanup, run these
+repository checks before starting the services.
+
+#### Compose network and links
+
+```bash
+grep -nE '^[[:space:]]*(network|network_mode):[[:space:]]*host|^[[:space:]]*links:' \
+  srcs/docker-compose.yml || echo 'OK: no host network or links'
+grep -n '^[[:space:]]*networks:' srcs/docker-compose.yml \
+  || echo 'ERROR: networks section is missing'
+```
+
+The first command must find no forbidden configuration. The second must show a
+networks: section.
+
+#### Makefile and Docker commands
+
+```bash
+grep -RIn --exclude-dir=.git -- '--link' Makefile srcs \
+  || echo 'OK: no --link in Makefile or srcs'
+```
+
+No matches means the forbidden --link option was not found.
+
+#### Dockerfiles and entrypoints
+
+```bash
+grep -nE '^[[:space:]]*FROM[[:space:]]|^[[:space:]]*ENTRYPOINT[[:space:]]' \
+  srcs/requirements/*/Dockerfile
+grep -RInE 'tail[[:space:]]+-f|[[:space:]]&([[:space:]]|$)' \
+  srcs/requirements/*/Dockerfile \
+  || echo 'OK: no tail -f or background command in Dockerfiles'
+```
+
+Read each FROM line and confirm its Alpine or Debian tag is the penultimate
+stable version required by the subject. Read each ENTRYPOINT line: using
+sh or bash is allowed only to launch an entrypoint script. Do not use a
+standalone shell, tail -f, or a background service.
+
+#### Scripts and infinite loops
+
+```bash
+grep -RInE 'tail[[:space:]]+-f|sleep[[:space:]]+infinity|/dev/(null|random)|[[:space:]]&([[:space:]]|$)' \
+  srcs/requirements/*/tools \
+  || echo 'OK: no listed infinite-wait or background patterns'
+grep -RInE '^[[:space:]]*(while|until|for)[[:space:]]' \
+  srcs/requirements/*/tools \
+  || echo 'No shell loops found'
+```
+
+Review every loop reported by the second command and confirm it has a finite
+end condition. A match from either command requires inspection; the searches
+are aids and do not replace reading the scripts. In this project, the
+WordPress database wait is bounded to 60 attempts.
+
 ### Mandatory part
 
 Make sure the domain resolves to the VM, start the project, and inspect the
@@ -131,10 +190,37 @@ Show `Makefile` and point out how `make` prepares data directories and secrets,
 then builds and starts the Compose services. Explain what `clean` and `fclean`
 remove.
 
-In the browser, open `http://dasantos.42.fr` and confirm it does not connect.
-Then open `https://dasantos.42.fr`, accept the self-signed certificate warning
-for this local test, and confirm the configured WordPress site appears instead
-of the installation wizard.
+### Simple setup
+
+Check that the Compose configuration publishes only port 443 for NGINX, and
+that NGINX listens with TLS on that port:
+
+```bash
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env ps nginx
+docker compose -f srcs/docker-compose.yml --env-file srcs/.env \
+  exec nginx nginx -T 2>/dev/null | grep -E 'listen .*ssl'
+```
+
+The NGINX service should show only a 443-to-443 published port, and its
+configuration should show `listen 443 ssl;`.
+
+Confirm that a TLS certificate is presented:
+
+```bash
+openssl s_client -connect dasantos.42.fr:443 -servername dasantos.42.fr \
+  </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer
+```
+
+For the local self-signed certificate, the subject and issuer should identify
+the configured domain and match one another.
+
+In the browser, open `http://dasantos.42.fr` and confirm the site cannot be
+accessed over HTTP. Then open `https://dasantos.42.fr`, accept the
+self-signed certificate warning, and confirm the configured WordPress site
+loads instead of the installation page.
+
+If any of these checks fails, stop and troubleshoot before continuing the
+evaluation.
 
 ### Docker Basics
 
@@ -203,10 +289,8 @@ parameter sent to PHP. The NGINX Dockerfile was shown in Docker Basics; show
 template rendering.
 
 ```bash
-curl -I --max-time 5 http://dasantos.42.fr || echo 'OK: HTTP is closed'
 curl -vk https://dasantos.42.fr 2>&1 | grep -E 'SSL connection|TLSv'
 curl -vk --tls-max 1.1 https://dasantos.42.fr 2>&1 | tail -3
-ss -ltn | grep -E ':443|:80 '
 ```
 
 
@@ -269,7 +353,8 @@ sudo reboot
 After logging back in:
 
 ```bash
-cd ~/inception
+ssh -p 2222 dasantos@127.0.0.1
+cd Inception
 make
 make ps
 docker compose -f srcs/docker-compose.yml --env-file srcs/.env \
@@ -286,13 +371,6 @@ Before changing the port, show `srcs/.env` and point out the `NGINX_PORT`
 setting. Change only that value for this test; do not display password or
 secret values.
 
-```bash
-sudo ss -ltn | grep -E ':8443[[:space:]]' || echo '8443 appears free'
-sed -i 's/^NGINX_PORT=.*/NGINX_PORT=8443/' srcs/.env
-make restart
-curl -k -o /dev/null -w '%{http_code}\n' \
-  https://dasantos.42.fr:8443
-```
 
 In the browser, open `https://dasantos.42.fr:8443` and show the same WordPress
 site. Show `srcs/.env` again to confirm the temporary port value. Restore the
@@ -308,15 +386,3 @@ make ps
 In the browser, reopen `https://dasantos.42.fr` and confirm the site works on
 the restored standard port. If 8443 is occupied, choose another free port and
 use it in both edits and the browser URL.
-
-### Logs and troubleshooting
-
-Use these commands only if a service fails to start or the browser test does
-not work:
-
-```bash
-make ps
-make logs
-docker compose -f srcs/docker-compose.yml --env-file srcs/.env \
-  logs --tail=40 mariadb wordpress nginx
-```
